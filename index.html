@@ -685,7 +685,7 @@ select:focus,input:focus{outline:none}
       "name": "How is my commission calculated?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "TMGM's affiliate program pays CPA — a one-time commission for each referred client who qualifies, rather than a share of what they trade afterwards. Rates are tiered rather than flat and are agreed with your partnership manager, reflecting the region your traffic comes from, the source it arrives through and the quality of the clients it produces."
+        "text": "TMGM's affiliate program pays CPA — a one-time commission for each referred client who qualifies, up to US$600 per client, rather than a share of what they trade afterwards. Rates are tiered rather than flat and are agreed with your partnership manager, reflecting the region your traffic comes from, the source it arrives through and the quality of the clients it produces."
       }
     },
     {
@@ -880,7 +880,7 @@ select:focus,input:focus{outline:none}
       <h2>What is a <b>Forex Affiliate Program</b>?</h2>
       <p class="role-p1">A forex affiliate program pays you for sending traders to a broker. You promote TMGM through your own channels — a website, a review site, a newsletter, paid ads, a social following — and when someone you referred opens an account and starts trading, you get paid.</p>
       <p class="role-p2">Media buying is unforgiving. You pay for the click whether or not anything comes of it, so the only questions that matter are whether the traffic converts and whether you get credited for it. You don't need a licence or a sales team to start — you need an audience, and a broker that tracks honestly.</p>
-      <p class="role-p3">Affiliate programs pay in one of three ways: CPA, a one-time commission when a referred client qualifies; revenue share, an ongoing cut of what they trade; or a hybrid of the two. <b>TMGM pays CPA</b> — tiered by the region your traffic comes from, the source it arrives through and the quality of the clients it produces, and agreed with your partnership manager.</p>
+      <p class="role-p3">Affiliate programs pay in one of three ways: CPA, a one-time commission when a referred client qualifies; revenue share, an ongoing cut of what they trade; or a hybrid of the two. <b>TMGM pays CPA — up to US$600 per qualified client</b>, tiered by the region your traffic comes from, the source it arrives through and the quality of the clients it produces, and agreed with your partnership manager. What matters more than the headline is how many of your referrals actually qualify.</p>
       <h3 class="role-h3">How The Model Works?</h3>
     </div>
 
@@ -1101,7 +1101,7 @@ select:focus,input:focus{outline:none}
     <div class="shead">
       <span class="eb eb-est">Earnings Estimator</span>
       <h2>Set the inputs. <b>See the illustration.</b></h2>
-      <p class="est-lede">Move the slider and enter the rate you have been quoted to illustrate how a CPA commission is calculated.<br>Your own rate is tiered by region, traffic source and client quality, and set with your partnership manager.</p>
+      <p class="est-lede">Move the sliders to illustrate how a CPA commission is calculated.<br>Your own rate is tiered by region, traffic source and client quality, and set with your partnership manager.</p>
     </div>
 
     <div class="est2">
@@ -1122,10 +1122,17 @@ select:focus,input:focus{outline:none}
 
         <div class="sl">
           <div class="sl-top">
-            <span class="sl-lab">Your agreed rate <i>per qualified client, USD</i></span>
+            <span class="sl-lab">Rate per qualified client <i>- illustrative</i></span>
+            <span class="sl-val" id="rateVal">$0</span>
           </div>
-          <input class="rate-in" id="rateIn" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="">
-          <p class="rate-note">We don't publish a rate card, so this one is yours to enter. Use the rate agreed with your partnership manager, or a rate you've been quoted elsewhere to compare.</p>
+          <div class="sl-track" id="rateTrack" role="slider" tabindex="0"
+               aria-label="Rate per qualified client in US dollars" aria-valuemin="0" aria-valuemax="600" aria-valuenow="0">
+            <div class="sl-rail"></div>
+            <div class="sl-fill" id="rateFill" style="width:0%"></div>
+            <div class="sl-knob" id="rateKnob" style="left:0%"></div>
+          </div>
+          <div class="sl-ends"><span>$0</span><span>$600</span></div>
+          <p class="rate-note">Rates are tiered by region, traffic source and client quality, and agreed with your partnership manager. Your own rate is confirmed before you send any traffic.</p>
         </div>
       </div>
 
@@ -1198,7 +1205,7 @@ select:focus,input:focus{outline:none}
       </div>
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false"><span class="t">How is my commission calculated?</span><span class="p">+</span></button>
-        <div class="faq-body"><div><p class="faq-a">TMGM's affiliate program pays CPA — a one-time commission for each referred client who qualifies, rather than a share of what they trade afterwards. Rates are tiered rather than flat and are agreed with your partnership manager, reflecting the region your traffic comes from, the source it arrives through and the quality of the clients it produces.</p></div></div>
+        <div class="faq-body"><div><p class="faq-a">TMGM's affiliate program pays CPA — a one-time commission for each referred client who qualifies, up to US$600 per client, rather than a share of what they trade afterwards. Rates are tiered rather than flat and are agreed with your partnership manager, reflecting the region your traffic comes from, the source it arrives through and the quality of the clients it produces.</p></div></div>
       </div>
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false"><span class="t">How do I track my referrals?</span><span class="p">+</span></button>
@@ -1674,55 +1681,63 @@ select:focus,input:focus{outline:none}
 
   /* ---------- section 7 · estimator ---------- */
   (function(){
-    var track = document.getElementById('slTrack');
-    var rate  = document.getElementById('rateIn');
-    if(!track || !rate){ return; }
-    var fill = document.getElementById('slFill'), knob = document.getElementById('slKnob');
-    var val = document.getElementById('slVal'), out = document.getElementById('estTotal');
+    var out  = document.getElementById('estTotal');
     var rowC = document.getElementById('rowClients'), rowR = document.getElementById('rowRate');
-    var MAX = 50, clients = 0, dragging = false;
+    if(!out){ return; }
 
     function fmt(n){ return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-    function cleanRate(){
-      var v = parseFloat(rate.value);
-      return (!isFinite(v) || v < 0) ? 0 : v;
-    }
+    var state = { clients: 0, rate: 0 };
+
     function paint(){
-      var pct = (clients / MAX) * 100;
-      fill.style.width = pct + '%';
-      knob.style.left  = pct + '%';
-      val.textContent  = clients;
-      track.setAttribute('aria-valuenow', clients);
-      var r = cleanRate();
-      rowC.textContent = clients;
-      rowR.textContent = '$' + fmt(Math.round(r));
-      out.textContent  = '$' + fmt(Math.round(clients * r));
+      rowC.textContent = state.clients;
+      rowR.textContent = '$' + fmt(state.rate);
+      out.textContent  = '$' + fmt(Math.round(state.clients * state.rate));
     }
-    function setFromX(x){
-      var r = track.getBoundingClientRect();
-      var p = Math.min(Math.max((x - r.left) / r.width, 0), 1);
-      clients = Math.round(p * MAX);
-      paint();
+
+    function makeSlider(cfg){
+      var track = document.getElementById(cfg.track);
+      if(!track){ return; }
+      var fill = document.getElementById(cfg.fill), knob = document.getElementById(cfg.knob),
+          val = document.getElementById(cfg.val), dragging = false;
+      function render(){
+        var v = state[cfg.key];
+        var pct = (v / cfg.max) * 100;
+        fill.style.width = pct + '%';
+        knob.style.left  = pct + '%';
+        val.textContent  = cfg.money ? '$' + fmt(v) : v;
+        track.setAttribute('aria-valuenow', v);
+        paint();
+      }
+      function setFromX(x){
+        var r = track.getBoundingClientRect();
+        var p = Math.min(Math.max((x - r.left) / r.width, 0), 1);
+        state[cfg.key] = Math.round(p * cfg.max / cfg.step) * cfg.step;
+        render();
+      }
+      track.addEventListener('pointerdown', function(e){
+        dragging = true;
+        try{ track.setPointerCapture(e.pointerId); }catch(err){}
+        setFromX(e.clientX);
+      });
+      track.addEventListener('pointermove', function(e){ if(dragging){ setFromX(e.clientX); } });
+      track.addEventListener('pointerup', function(){ dragging = false; });
+      track.addEventListener('pointercancel', function(){ dragging = false; });
+      track.addEventListener('keydown', function(e){
+        var big = (e.key === 'PageUp' || e.key === 'PageDown');
+        var s = big ? cfg.step * 5 : cfg.step;
+        if(e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'PageUp'){ state[cfg.key] = Math.min(cfg.max, state[cfg.key] + s); }
+        else if(e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'PageDown'){ state[cfg.key] = Math.max(0, state[cfg.key] - s); }
+        else if(e.key === 'Home'){ state[cfg.key] = 0; }
+        else if(e.key === 'End'){ state[cfg.key] = cfg.max; }
+        else { return; }
+        e.preventDefault();
+        render();
+      });
+      render();
     }
-    track.addEventListener('pointerdown', function(e){
-      dragging = true;
-      try{ track.setPointerCapture(e.pointerId); }catch(err){}
-      setFromX(e.clientX);
-    });
-    track.addEventListener('pointermove', function(e){ if(dragging){ setFromX(e.clientX); } });
-    track.addEventListener('pointerup', function(){ dragging = false; });
-    track.addEventListener('pointercancel', function(){ dragging = false; });
-    track.addEventListener('keydown', function(e){
-      var step = (e.key === 'PageUp' || e.key === 'PageDown') ? 5 : 1;
-      if(e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'PageUp'){ clients = Math.min(MAX, clients + step); }
-      else if(e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'PageDown'){ clients = Math.max(0, clients - step); }
-      else if(e.key === 'Home'){ clients = 0; }
-      else if(e.key === 'End'){ clients = MAX; }
-      else { return; }
-      e.preventDefault();
-      paint();
-    });
-    rate.addEventListener('input', paint);
+
+    makeSlider({ key:'clients', track:'slTrack',   fill:'slFill',   knob:'slKnob',   val:'slVal',   max:50,  step:1,  money:false });
+    makeSlider({ key:'rate',    track:'rateTrack', fill:'rateFill', knob:'rateKnob', val:'rateVal', max:600, step:10, money:true });
     paint();
   })();
 
